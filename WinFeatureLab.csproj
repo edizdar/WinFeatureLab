@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
+    <AssemblyName>WinFeatureLab</AssemblyName>
+    <RootNamespace>WinFeatureLab</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>WinFeatureLab</Product>
+    <Authors>Erol Dizdar</Authors>
+    <Company>Erol Dizdar (https://www.eroldizdar.tr)</Company>
+    <Copyright>Copyright (c) 2026 Erol Dizdar</Copyright>
+    <Description>Modern bilingual (TR/EN) Windows 11 hidden feature management GUI powered by ViVeTool v0.3.4</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Albacore.ViVe">
+      <HintPath>D:\Belgeler\İndirilen\ViVeTool-v0.3.4-IntelAmd\Albacore.ViVe.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\app-icon.ico" />
+  </ItemGroup>
+
+</Project>

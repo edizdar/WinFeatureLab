@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Windows 11 Gizli Özellik Yönetim Stüdyosu / Windows 11 Hidden Feature Studio</strong><br/>
-  <em>Standalone Native Engine (Albacore.ViVe) • Bilingual (TR / EN) • v1.1.0 • MIT License</em>
+  <em>Standalone Native Engine (Albacore.ViVe) • Bilingual (TR / EN) • v1.1.1 • MIT License</em>
 </p>
 
 <p align="center">
@@ -30,10 +30,10 @@
 ## Türkçe
 
 ### WinFeatureLab Nedir?
-**WinFeatureLab**, harici bir komut satırı aracına (`ViVeTool.exe`) ihtiyaç duymadan, doğrudan yerleşik **Albacore.ViVe** motoru ve gömülü 17.000+ özellik sözlüğü ile çalışan, çift dilli (**TR / EN**) bağımsız bir Windows 11 masaüstü uygulamasıdır.
+**WinFeatureLab**, harici hiçbir komut satırı aracına ihtiyaç duymadan doğrudan yerleşik **Albacore.ViVe** motoru ve gömülü 17.000+ özellik sözlüğü ile çalışan, çift dilli (**TR / EN**) bağımsız bir Windows 11 masaüstü uygulamasıdır.
 
 ### Öne Çıkan Özellikler
-- **Tamamen Bağımsız (Standalone):** Harici `ViVeTool.exe` indirmenize veya klasör ayarlamanıza gerek yoktur — indirip çalıştırmanız yeterlidir.
+- **Tamamen Bağımsız (Standalone):** Hiçbir harici araç indirmenize veya klasör ayarlamanıza gerek yoktur — indirip çalıştırmanız yeterlidir.
 - **Popüler Özellikler Kataloğu (22+ Hazır Özellik):** Yeni Başlat Menüsü, görev çubuğunda pil yüzdesi ve renkli pil simgesi, Sürükle-Paylaş tepsisi (Drag Tray), Dosya Gezgini hızlandırmaları, sağ tık menüsü optimizasyonu, Görev Yöneticisi koyu tema ve gizlilik kontrolleri — her biri *"Ne işe yarar?"* ve *"Nerede görünür?"* açıklamasıyla birlikte.
 - **17.000+ Gömülü Özellik Sözlüğü ve Otomatik Çeviri:** Sistemdeki tüm özellik yapılandırmalarını milisaniyeler içinde okur, kategorilere ayırır ve dahili hata düzeltmelerini (`Bugfix` / `Servicing`) tek tıkla gizler.
 - **Doğrudan Yerleşik Windows Özellik API'si:** Etkinleştirme, devre dışı bırakma, sıfırlama, `.json` yedekleme/geri yükleme, LKG durumu/onarımı, öncelik düzeltme, tam sıfırlama ve kullanım abonelikleri.
@@ -57,7 +57,7 @@ dotnet build WinFeatureLab.csproj -c Release
 ## English
 
 ### What is WinFeatureLab?
-**WinFeatureLab** is a **100% standalone**, bilingual (**TR / EN**) Windows 11 desktop application powered directly by the embedded **Albacore.ViVe** native library and bundled 17,000+ feature dictionary — **no external `ViVeTool.exe` required**.
+**WinFeatureLab** is a **100% standalone**, bilingual (**TR / EN**) Windows 11 desktop application powered directly by the embedded **Albacore.ViVe** native library and bundled 17,000+ feature dictionary — **no external CLI tools required**.
 
 ### Key Features
 - **Fully Standalone:** Zero external CLI dependencies or folder setup — just download and run `WinFeatureLab.exe`.

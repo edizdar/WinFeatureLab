@@ -624,7 +624,7 @@
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock x:Name="TxtEngineTitle" Text="Yerleşik Özellik Motoru (Bağımsız Çalışma)" FontSize="14" FontWeight="Bold" Margin="0,0,0,6"/>
-                                <TextBlock x:Name="TxtEngineDesc" Text="WinFeatureLab harici ViVeTool.exe gerektirmez. Doğrudan dahili Albacore.ViVe kütüphanesi ve gömülü özellik sözlüğü üzerinden çalışır."
+                                <TextBlock x:Name="TxtEngineDesc" Text="WinFeatureLab tamamen bağımsız çalışır. Doğrudan dahili Windows özellik yönetim motoru (Albacore.ViVe) ve gömülü özellik sözlüğü üzerinden çalışır."
                                            FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 <TextBlock x:Name="TxtEngineStatus" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             </StackPanel>
@@ -645,9 +645,9 @@
                                 </Border>
 
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock x:Name="TxtAboutTitle" Text="WinFeatureLab v1.1.0" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="TxtAboutTitle" Text="WinFeatureLab v1.1.1" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
                                     <TextBlock x:Name="TxtAboutDesc"
-                                               Text="Windows 11 gizli özelliklerini (ViVeTool v0.3.4 altyapısıyla) kolay, anlaşılır ve güvenli şekilde yönetmek için geliştirilmiş çift dilli (TR/EN) masaüstü uygulaması."
+                                               Text="Windows 11 gizli özelliklerini kolay, anlaşılır ve güvenli şekilde yönetmek için geliştirilmiş bağımsız, çift dilli (TR/EN) masaüstü uygulaması."
                                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
                                     <TextBlock FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4">
@@ -686,7 +686,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="TxtLogHeader" Text="Canlı ViVeTool Komut Çıktısı" FontSize="12" FontWeight="SemiBold"
+            <TextBlock x:Name="TxtLogHeader" Text="Canlı İşlem Günlüğü" FontSize="12" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button x:Name="BtnCopyLog" Content="Çıktıyı Kopyala" Style="{StaticResource ModernButton}" Padding="9,3" FontSize="11.5" Margin="0,0,6,0"
@@ -712,7 +712,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
-                <Run x:Name="RunFooterVersion" Text="WinFeatureLab v1.1.0"/>
+                <Run x:Name="RunFooterVersion" Text="WinFeatureLab v1.1.1"/>
                 <Run Text="  •  MIT License  •  Erol Dizdar"/>
             </TextBlock>
             <TextBlock Grid.Column="1" FontSize="11.5" VerticalAlignment="Center">

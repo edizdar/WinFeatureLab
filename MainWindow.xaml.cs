@@ -272,8 +272,8 @@ public partial class MainWindow : Window
 
         TxtEngineTitle.Text = LocalizationService.T("Yerleşik Özellik Motoru (Bağımsız Çalışma)", "Built-in Feature Engine (Standalone)");
         TxtEngineDesc.Text = LocalizationService.T(
-            "WinFeatureLab harici ViVeTool.exe gerektirmez. Doğrudan dahili Albacore.ViVe kütüphanesi ve gömülü özellik sözlüğü üzerinden çalışır.",
-            "WinFeatureLab does not require an external ViVeTool.exe. It runs directly on the embedded Albacore.ViVe engine and bundled feature dictionary.");
+            "WinFeatureLab tamamen bağımsız çalışır. Doğrudan dahili Windows özellik yönetim motoru (Albacore.ViVe) ve gömülü özellik sözlüğü üzerinden çalışır.",
+            "WinFeatureLab runs completely standalone using the built-in Windows feature engine (Albacore.ViVe) and bundled feature dictionary.");
         TxtAboutDesc.Text = LocalizationService.T(
             "Windows 11 gizli özelliklerini harici araç gerektirmeden kolay, anlaşılır ve güvenli şekilde yönetmek için geliştirilmiş çift dilli (TR/EN) masaüstü uygulaması.",
             "Standalone bilingual (TR/EN) Windows 11 desktop application for safely exploring, toggling, and managing hidden Windows features with zero external dependencies.");

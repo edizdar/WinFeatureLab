@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Windows 11 Gizli Özellik Yönetim Stüdyosu / Windows 11 Hidden Feature Studio</strong><br/>
-  <em>Powered by ViVeTool v0.3.4 • Bilingual (TR / EN) • v1.0.0 • MIT License</em>
+  <em>Standalone Native Engine (Albacore.ViVe) • Bilingual (TR / EN) • v1.1.0 • MIT License</em>
 </p>
 
 <p align="center">
@@ -30,25 +30,24 @@
 ## Türkçe
 
 ### WinFeatureLab Nedir?
-**WinFeatureLab**, [ViVeTool v0.3.4](https://github.com/thebookisclosed/ViVe/releases/tag/v0.3.4) komut satırı aracını herkes için anlaşılır, hızlı ve güvenli bir masaüstü arayüzüne dönüştüren çift dilli (**TR / EN**) Windows 11 uygulamasıdır.
+**WinFeatureLab**, harici bir komut satırı aracına (`ViVeTool.exe`) ihtiyaç duymadan, doğrudan yerleşik **Albacore.ViVe** motoru ve gömülü 17.000+ özellik sözlüğü ile çalışan, çift dilli (**TR / EN**) bağımsız bir Windows 11 masaüstü uygulamasıdır.
 
 ### Öne Çıkan Özellikler
+- **Tamamen Bağımsız (Standalone):** Harici `ViVeTool.exe` indirmenize veya klasör ayarlamanıza gerek yoktur — indirip çalıştırmanız yeterlidir.
 - **Popüler Özellikler Kataloğu (22+ Hazır Özellik):** Yeni Başlat Menüsü, görev çubuğunda pil yüzdesi ve renkli pil simgesi, Sürükle-Paylaş tepsisi (Drag Tray), Dosya Gezgini hızlandırmaları, sağ tık menüsü optimizasyonu, Görev Yöneticisi koyu tema ve gizlilik kontrolleri — her biri *"Ne işe yarar?"* ve *"Nerede görünür?"* açıklamasıyla birlikte.
-- **17.000+ Özellik Sözlüğü ve Otomatik Çeviri:** `Albacore.ViVe.dll` ile sistemdeki tüm özellik yapılandırmalarını milisaniyeler içinde okur, `FeatureDictionary.pfs` sözlüğüyle eşleştirir, kategorilere ayırır ve dahili hata düzeltmelerini (`Bugfix` / `Servicing`) tek tıkla gizler.
-- **Tam ViVeTool v0.3.4 Komut Desteği:** `/enable`, `/disable`, `/reset`, `/query`, `/export`, `/import`, `/lkgstatus`, `/fixlkg`, `/fixpriority`, `/fullreset`, `/addsub`, `/delsub`, `/notifyusage`, `/appupdate`, `/dictupdate`.
-- **Yedekleme ve Geri Yükleme:** Değişiklik yapmadan önce tüm ayarlarınızı `.bin` dosyasına yedekleyebilir, tek tıkla geri yükleyebilirsiniz.
+- **17.000+ Gömülü Özellik Sözlüğü ve Otomatik Çeviri:** Sistemdeki tüm özellik yapılandırmalarını milisaniyeler içinde okur, kategorilere ayırır ve dahili hata düzeltmelerini (`Bugfix` / `Servicing`) tek tıkla gizler.
+- **Doğrudan Yerleşik Windows Özellik API'si:** Etkinleştirme, devre dışı bırakma, sıfırlama, `.json` yedekleme/geri yükleme, LKG durumu/onarımı, öncelik düzeltme, tam sıfırlama ve kullanım abonelikleri.
 - **Çift Dil (TR / EN) ve Koyu / Açık Tema:** Arayüz dili ve tema anında değiştirilebilir.
-- **Otomatik Güncelleme Kontrolü:** Açılışta arka planda ve *Ayarlar ve Hakkında* sekmesinden tek tıkla yeni GitHub sürümlerini kontrol eder.
+- **Otomatik Güncelleme Kontrolü:** Açılışta arka planda ve *Hakkında* sekmesinden tek tıkla yeni GitHub sürümlerini kontrol eder.
 
 ### Kurulum ve Kullanım Adımları
-1. [ViVeTool v0.3.4](https://github.com/thebookisclosed/ViVe/releases/tag/v0.3.4) sürümünü indirip bir klasöre çıkarın.
-2. **WinFeatureLab** uygulamasını [Releases](https://github.com/edizdar/WinFeatureLab/releases/latest) sayfasından indirin ve `WinFeatureLab.exe` dosyasını çalıştırın (yönetici izni otomatik istenir).
-3. **Ayarlar ve Hakkında** sekmesinden ViVeTool klasörünüzü seçin ve **Kaydet ve Yükle** butonuna basın.
-4. *(Önerilen)* **Yedekleme ve Bakım** sekmesinden mevcut yapılandırmanızın `.bin` yedeğini alın.
-5. **Popüler Özellikler** sekmesinden istediğiniz özelliği **Etkinleştir** / **Devre Dışı** / **Sıfırla** butonlarıyla yönetin ve değişikliklerin uygulanması için bilgisayarınızı yeniden başlatın.
+1. **WinFeatureLab** uygulamasını [Releases](https://github.com/edizdar/WinFeatureLab/releases/latest) sayfasından indirip bir klasöre çıkarın.
+2. `WinFeatureLab.exe` dosyasını çalıştırın (yönetici izni otomatik istenir — başka hiçbir kurulum gerekmez).
+3. *(Önerilen)* **Yedekleme ve Bakım** sekmesinden mevcut yapılandırmanızın `.json` yedeğini alın.
+4. **Popüler Özellikler** sekmesinden istediğiniz özelliği **Etkinleştir** / **Devre Dışı** / **Sıfırla** butonlarıyla yönetin ve değişikliklerin uygulanması için bilgisayarınızı yeniden başlatın.
 
 ### Kaynaktan Derleme
-- Gereksinim: **.NET 10 SDK** (Windows) ve `Albacore.ViVe.dll`
+- Gereksinim: **.NET 10 SDK** (Windows)
 ```powershell
 dotnet build WinFeatureLab.csproj -c Release
 ```
@@ -58,25 +57,24 @@ dotnet build WinFeatureLab.csproj -c Release
 ## English
 
 ### What is WinFeatureLab?
-**WinFeatureLab** is a modern, bilingual (**TR / EN**) Windows 11 desktop GUI built on top of [ViVeTool v0.3.4](https://github.com/thebookisclosed/ViVe/releases/tag/v0.3.4), making hidden Windows feature exploration and configuration clear, fast, and safe.
+**WinFeatureLab** is a **100% standalone**, bilingual (**TR / EN**) Windows 11 desktop application powered directly by the embedded **Albacore.ViVe** native library and bundled 17,000+ feature dictionary — **no external `ViVeTool.exe` required**.
 
 ### Key Features
+- **Fully Standalone:** Zero external CLI dependencies or folder setup — just download and run `WinFeatureLab.exe`.
 - **Curated Popular Features Catalog (22+ Features):** New Start Menu layout, taskbar battery percentage & modern colored icon, Drag Tray, File Explorer & context menu speedups, Task Manager Dark Mode, and privacy controls — each with plain descriptions and *"Where to find"* hints.
-- **17,000+ Feature Dictionary & Auto-Categorization:** Reads live Runtime & Boot feature stores in milliseconds via `Albacore.ViVe.dll`, maps IDs against `FeatureDictionary.pfs`, auto-categorizes every entry, and hides noisy internal `Bugfix` / `Servicing` flags by default.
-- **Full ViVeTool v0.3.4 Support:** Covers `/enable`, `/disable`, `/reset`, `/query`, `/export`, `/import`, `/lkgstatus`, `/fixlkg`, `/fixpriority`, `/fullreset`, `/addsub`, `/delsub`, `/notifyusage`, `/appupdate`, and `/dictupdate`.
-- **Backup & Restore:** Export your current feature configuration to a `.bin` file before experimenting and restore anytime.
+- **17,000+ Bundled Feature Dictionary & Auto-Categorization:** Reads live Runtime & Boot feature stores in milliseconds, auto-categorizes every entry, and hides noisy internal `Bugfix` / `Servicing` flags by default.
+- **Direct Native Engine:** Enable, disable, reset, `.json` backup/restore, LKG status & repair, priority fix, full reset, and usage subscriptions — all executed natively.
 - **Bilingual UI (TR / EN) & Dark / Light Themes:** Switch language and theme seamlessly at runtime.
 - **Built-in Update Checker:** Non-blocking startup check + manual *"Check for Updates"* button powered by the GitHub Releases API.
 
 ### Quick Start Guide
-1. Download and extract [ViVeTool v0.3.4](https://github.com/thebookisclosed/ViVe/releases/tag/v0.3.4).
-2. Download the latest **WinFeatureLab** release from [GitHub Releases](https://github.com/edizdar/WinFeatureLab/releases/latest) and run `WinFeatureLab.exe` (requests Administrator elevation automatically).
-3. Open **Settings & About**, select your ViVeTool folder, and click **Save & Reload**.
-4. *(Recommended)* Create a `.bin` backup in the **Backup & Maintenance** tab.
-5. Use **Popular Features** or **All Features (Advanced)** to toggle features, then restart Windows to apply changes.
+1. Download and extract the latest **WinFeatureLab** archive from [GitHub Releases](https://github.com/edizdar/WinFeatureLab/releases/latest).
+2. Run `WinFeatureLab.exe` (requests Administrator elevation automatically — no extra downloads needed).
+3. *(Recommended)* Create a `.json` backup in the **Backup & Maintenance** tab.
+4. Use **Popular Features** or **All Features (Advanced)** to toggle features, then restart Windows to apply changes.
 
 ### Build from Source
-- Requirements: **.NET 10 SDK** (Windows) and `Albacore.ViVe.dll`
+- Requirements: **.NET 10 SDK** (Windows)
 ```powershell
 dotnet build WinFeatureLab.csproj -c Release
 ```

@@ -456,7 +456,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn x:Name="ColPriority" Header="Öncelik" Binding="{Binding PriorityText}" Width="135"/>
+                            <DataGridTextColumn x:Name="ColPriority" Header="Öncelik" Binding="{Binding PriorityText}" Width="165"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
@@ -495,7 +495,7 @@
                                         </ComboBox>
                                     </StackPanel>
 
-                                    <Button x:Name="BtnExport" Content="Yedek Dosyası Oluştur (.bin)" Style="{StaticResource PrimaryButton}"
+                                    <Button x:Name="BtnExport" Content="Yedek Dosyası Oluştur (.json)" Style="{StaticResource PrimaryButton}"
                                             HorizontalAlignment="Left" Click="BtnExport_Click"/>
                                 </StackPanel>
                             </Border>
@@ -525,13 +525,11 @@
                         <StackPanel Grid.Column="2">
                             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock x:Name="TxtMaintTitle" Text="Sistem Bakımı ve Güncellemeler" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="TxtMaintTitle" Text="Sistem Bakımı ve Onarım" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
                                     <WrapPanel Orientation="Horizontal">
-                                        <Button x:Name="BtnLkgStatus" Content="LKG Durumu (/lkgstatus)" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="BtnLkgStatus_Click"/>
-                                        <Button x:Name="BtnFixLkg" Content="LKG Onar (/fixlkg)" Style="{StaticResource WarningButton}" Margin="0,0,8,8" Click="BtnFixLkg_Click"/>
-                                        <Button x:Name="BtnFixPriority" Content="Öncelikleri Düzelt (/fixpriority)" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="BtnFixPriority_Click"/>
-                                        <Button x:Name="BtnAppUpdate" Content="ViVeTool Güncelle (/appupdate)" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Click="BtnAppUpdate_Click"/>
-                                        <Button x:Name="BtnDictUpdate" Content="Sözlüğü Güncelle (/dictupdate)" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" Click="BtnDictUpdate_Click"/>
+                                        <Button x:Name="BtnLkgStatus" Content="LKG Durumu" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="BtnLkgStatus_Click"/>
+                                        <Button x:Name="BtnFixLkg" Content="LKG Onar" Style="{StaticResource WarningButton}" Margin="0,0,8,8" Click="BtnFixLkg_Click"/>
+                                        <Button x:Name="BtnFixPriority" Content="Öncelikleri Düzelt" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="BtnFixPriority_Click"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -619,30 +617,16 @@
                 </Grid>
             </TabItem>
 
-            <!-- TAB 4: SETTINGS & ABOUT -->
-            <TabItem x:Name="TabSettingsAbout" Header="Ayarlar ve Hakkında">
+            <!-- TAB 4: ABOUT & ENGINE -->
+            <TabItem x:Name="TabSettingsAbout" Header="Hakkında">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
                     <StackPanel>
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
                             <StackPanel>
-                                <TextBlock x:Name="TxtDirTitle" Text="ViVeTool Konumu" FontSize="14" FontWeight="Bold" Margin="0,0,0,6"/>
-                                <TextBlock x:Name="TxtDirDesc" Text="ViVeTool.exe, Albacore.ViVe.dll ve FeatureDictionary.pfs dosyalarının bulunduğu klasör:"
-                                           FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8"/>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="TxtViVeDir" Grid.Column="0" Style="{StaticResource ModernTextBox}" Margin="0,0,8,0"/>
-                                    <Button x:Name="BtnBrowseDir" Grid.Column="1" Content="Klasör Seç..." Style="{StaticResource ModernButton}" Margin="0,0,6,0" Click="BtnBrowseDir_Click"/>
-                                    <Button x:Name="BtnSaveDir" Grid.Column="2" Content="Kaydet ve Yükle" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="BtnSaveDir_Click"/>
-                                    <Button x:Name="BtnOpenDir" Grid.Column="3" Content="Klasörü Aç" Style="{StaticResource ModernButton}" Click="BtnOpenDir_Click"/>
-                                </Grid>
-
-                                <TextBlock x:Name="TxtDirStatus" Margin="2,8,0,0" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtEngineTitle" Text="Yerleşik Özellik Motoru (Bağımsız Çalışma)" FontSize="14" FontWeight="Bold" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="TxtEngineDesc" Text="WinFeatureLab harici ViVeTool.exe gerektirmez. Doğrudan dahili Albacore.ViVe kütüphanesi ve gömülü özellik sözlüğü üzerinden çalışır."
+                                           FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="TxtEngineStatus" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             </StackPanel>
                         </Border>
 
@@ -661,7 +645,7 @@
                                 </Border>
 
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Text="WinFeatureLab v1.0.0" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="TxtAboutTitle" Text="WinFeatureLab v1.1.0" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
                                     <TextBlock x:Name="TxtAboutDesc"
                                                Text="Windows 11 gizli özelliklerini (ViVeTool v0.3.4 altyapısıyla) kolay, anlaşılır ve güvenli şekilde yönetmek için geliştirilmiş çift dilli (TR/EN) masaüstü uygulaması."
                                                FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -728,8 +712,8 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
-                <Run Text="WinFeatureLab v1.0.0  •  MIT License  •  "/>
-                <Run Text="Erol Dizdar"/>
+                <Run x:Name="RunFooterVersion" Text="WinFeatureLab v1.1.0"/>
+                <Run Text="  •  MIT License  •  Erol Dizdar"/>
             </TextBlock>
             <TextBlock Grid.Column="1" FontSize="11.5" VerticalAlignment="Center">
                 <Hyperlink NavigateUri="https://www.eroldizdar.tr" RequestNavigate="Hyperlink_RequestNavigate" Foreground="{DynamicResource AccentBrush}">

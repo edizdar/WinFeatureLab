@@ -5,9 +5,6 @@ namespace WinFeatureLab.Models;
 
 public class AppSettings
 {
-    public const string DefaultViVeToolDir = @"D:\Belgeler\İndirilen\ViVeTool-v0.3.4-IntelAmd";
-
-    public string ViVeToolDirectory { get; set; } = DefaultViVeToolDir;
     public bool IsDarkTheme { get; set; } = true;
     public string Language { get; set; } = "TR";
 
@@ -26,8 +23,6 @@ public class AppSettings
                 var settings = JsonSerializer.Deserialize<AppSettings>(json);
                 if (settings != null)
                 {
-                    if (string.IsNullOrWhiteSpace(settings.ViVeToolDirectory))
-                        settings.ViVeToolDirectory = DefaultViVeToolDir;
                     if (settings.Language != "TR" && settings.Language != "EN")
                         settings.Language = "TR";
                     return settings;

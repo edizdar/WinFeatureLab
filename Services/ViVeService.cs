@@ -1,29 +1,53 @@
-using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 using Albacore.ViVe;
 using Albacore.ViVe.NativeEnums;
+using Albacore.ViVe.NativeStructs;
 using WinFeatureLab.Models;
 
 namespace WinFeatureLab.Services;
 
+public class BackupFeatureEntry
+{
+    public uint FeatureId { get; set; }
+    public string Store { get; set; } = "Runtime";
+    public RTL_FEATURE_ENABLED_STATE EnabledState { get; set; }
+    public RTL_FEATURE_CONFIGURATION_PRIORITY Priority { get; set; }
+    public uint Variant { get; set; }
+    public RTL_FEATURE_VARIANT_PAYLOAD_KIND VariantPayloadKind { get; set; }
+    public uint VariantPayload { get; set; }
+    public bool IsExperiment { get; set; }
+}
+
 public class ViVeService
 {
-    public string ViVeToolDirectory { get; set; }
-
-    public string ViVeToolExePath => Path.Combine(ViVeToolDirectory, "ViVeTool.exe");
-    public string DictionaryPath => Path.Combine(ViVeToolDirectory, "FeatureDictionary.pfs");
-
-    public Dictionary<uint, string> DictionaryById { get; private set; } = new();
-    public int DictionaryCount => DictionaryById.Count;
-
-    public ViVeService(string viveToolDirectory)
+    private static readonly RTL_FEATURE_CONFIGURATION_PRIORITY[] MutablePriorities =
     {
-        ViVeToolDirectory = viveToolDirectory;
+        RTL_FEATURE_CONFIGURATION_PRIORITY.Safeguard,
+        RTL_FEATURE_CONFIGURATION_PRIORITY.Service,
+        RTL_FEATURE_CONFIGURATION_PRIORITY.Dynamic,
+        RTL_FEATURE_CONFIGURATION_PRIORITY.User,
+        RTL_FEATURE_CONFIGURATION_PRIORITY.UserPolicy,
+        RTL_FEATURE_CONFIGURATION_PRIORITY.Test
+    };
+
+    public string DictionaryPath
+    {
+        get
+        {
+            var localData = Path.Combine(AppContext.BaseDirectory, "Data", "FeatureDictionary.pfs");
+            if (File.Exists(localData)) return localData;
+            var rootData = Path.Combine(AppContext.BaseDirectory, "FeatureDictionary.pfs");
+            return rootData;
+        }
     }
 
-    public bool IsViVeToolAvailable() => File.Exists(ViVeToolExePath);
+    public Dictionary<uint, string> DictionaryById { get; private set; } = new();
+    public Dictionary<string, uint> DictionaryByName { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    public int DictionaryCount => DictionaryById.Count;
 
     public static bool IsRunningAsAdministrator()
     {
@@ -41,7 +65,8 @@ public class ViVeService
 
     public int LoadFeatureDictionary()
     {
-        var map = new Dictionary<uint, string>(20000);
+        var byId = new Dictionary<uint, string>(20000);
+        var byName = new Dictionary<string, uint>(20000, StringComparer.OrdinalIgnoreCase);
 
         if (File.Exists(DictionaryPath))
         {
@@ -53,15 +78,41 @@ public class ViVeService
 
                 var name = line[..idx].Trim();
                 var idPart = line[(idx + 1)..].Trim();
-                if (uint.TryParse(idPart, out var id) && !map.ContainsKey(id))
+                if (uint.TryParse(idPart, out var id))
                 {
-                    map[id] = name;
+                    if (!byId.ContainsKey(id)) byId[id] = name;
+                    if (!byName.ContainsKey(name)) byName[name] = id;
                 }
             }
         }
 
-        DictionaryById = map;
-        return map.Count;
+        DictionaryById = byId;
+        DictionaryByName = byName;
+        return byId.Count;
+    }
+
+    public (List<uint> Ids, List<string> UnknownNames) ResolveFeatureTargets(string rawInput)
+    {
+        var ids = new List<uint>();
+        var unknown = new List<string>();
+
+        var tokens = rawInput
+            .Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => t.Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var token in tokens)
+        {
+            if (uint.TryParse(token, out var id))
+                ids.Add(id);
+            else if (DictionaryByName.TryGetValue(token, out var mappedId))
+                ids.Add(mappedId);
+            else
+                unknown.Add(token);
+        }
+
+        return (ids.Distinct().ToList(), unknown);
     }
 
     public List<FeatureItem> QueryConfiguredFeatures(RTL_FEATURE_CONFIGURATION_TYPE storeType)
@@ -136,16 +187,426 @@ public class ViVeService
         return result;
     }
 
-    public ulong GetChangestamp()
+    public CommandResult QueryFeaturesText(IEnumerable<uint> featureIds, RTL_FEATURE_CONFIGURATION_TYPE storeType)
+    {
+        var sb = new StringBuilder();
+        foreach (var id in featureIds)
+        {
+            var cfg = FeatureManager.QueryFeatureConfiguration(id, storeType);
+            DictionaryById.TryGetValue(id, out var name);
+            var label = string.IsNullOrEmpty(name) ? $"[{id}]" : $"[{id}] ({name})";
+
+            if (cfg == null)
+            {
+                sb.AppendLine(LocalizationService.T(
+                    $"{label}: {storeType} deposunda yapılandırma bulunamadı.",
+                    $"{label}: No configuration found in {storeType} store."));
+            }
+            else
+            {
+                var c = cfg.Value;
+                sb.AppendLine($"{label} -> State: {c.EnabledState} | Priority: {c.Priority} | Variant: {c.Variant} | Experiment: {c.IsWexpConfiguration}");
+            }
+        }
+
+        return new CommandResult
+        {
+            CommandLine = $"Query({storeType})",
+            ExitCode = 0,
+            StandardOutput = sb.ToString().Trim()
+        };
+    }
+
+    public CommandResult SetFeatureStates(
+        IEnumerable<uint> featureIds,
+        RTL_FEATURE_ENABLED_STATE targetState,
+        string storeMode = "both",
+        RTL_FEATURE_CONFIGURATION_PRIORITY priority = RTL_FEATURE_CONFIGURATION_PRIORITY.User,
+        uint variant = 0,
+        RTL_FEATURE_VARIANT_PAYLOAD_KIND payloadKind = RTL_FEATURE_VARIANT_PAYLOAD_KIND.None,
+        uint payload = 0,
+        bool isExperiment = false)
+    {
+        var ids = featureIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new CommandResult { ExitCode = -1, StandardError = LocalizationService.T("Özellik ID belirtilmedi.", "No feature IDs specified.") };
+
+        var op = RTL_FEATURE_CONFIGURATION_OPERATION.FeatureState;
+        if (variant > 0 || payloadKind != RTL_FEATURE_VARIANT_PAYLOAD_KIND.None || payload > 0)
+            op |= RTL_FEATURE_CONFIGURATION_OPERATION.VariantState;
+
+        var updates = ids.Select(id => new RTL_FEATURE_CONFIGURATION_UPDATE
+        {
+            FeatureId = id,
+            Priority = priority,
+            EnabledState = targetState,
+            EnabledStateOptions = isExperiment ? RTL_FEATURE_ENABLED_STATE_OPTIONS.WexpConfig : RTL_FEATURE_ENABLED_STATE_OPTIONS.None,
+            Variant = variant,
+            VariantPayloadKind = payloadKind,
+            VariantPayload = payload,
+            Operation = op
+        }).ToArray();
+
+        return ApplyUpdatesToStores(updates, storeMode, $"{targetState} [{string.Join(", ", ids)}]");
+    }
+
+    public CommandResult ResetFeatures(
+        IEnumerable<uint> featureIds,
+        string storeMode = "both",
+        RTL_FEATURE_CONFIGURATION_PRIORITY? specificPriority = null)
+    {
+        var ids = featureIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new CommandResult { ExitCode = -1, StandardError = LocalizationService.T("Özellik ID belirtilmedi.", "No feature IDs specified.") };
+
+        var priorities = specificPriority.HasValue
+            ? new[] { specificPriority.Value }
+            : MutablePriorities;
+
+        var updates = new List<RTL_FEATURE_CONFIGURATION_UPDATE>();
+        foreach (var id in ids)
+        {
+            foreach (var p in priorities)
+            {
+                updates.Add(new RTL_FEATURE_CONFIGURATION_UPDATE
+                {
+                    FeatureId = id,
+                    Priority = p,
+                    Operation = RTL_FEATURE_CONFIGURATION_OPERATION.ResetState
+                });
+            }
+        }
+
+        return ApplyUpdatesToStores(updates.ToArray(), storeMode, $"Reset [{string.Join(", ", ids)}]");
+    }
+
+    public CommandResult FullReset(string storeMode = "both", RTL_FEATURE_CONFIGURATION_PRIORITY? specificPriority = null)
+    {
+        var sb = new StringBuilder();
+        int lastStatus = 0;
+
+        foreach (var store in ResolveStores(storeMode))
+        {
+            var configs = FeatureManager.QueryAllFeatureConfigurations(store);
+            if (configs == null || configs.Length == 0) continue;
+
+            var updates = configs
+                .Where(c => MutablePriorities.Contains(c.Priority))
+                .Where(c => !specificPriority.HasValue || c.Priority == specificPriority.Value)
+                .Select(c => new RTL_FEATURE_CONFIGURATION_UPDATE
+                {
+                    FeatureId = c.FeatureId,
+                    Priority = c.Priority,
+                    Operation = RTL_FEATURE_CONFIGURATION_OPERATION.ResetState
+                })
+                .ToArray();
+
+            if (updates.Length == 0)
+            {
+                sb.AppendLine(LocalizationService.T(
+                    $"{store}: Sıfırlanacak özel yapılandırma yok.",
+                    $"{store}: No custom overrides to reset."));
+                continue;
+            }
+
+            int status = FeatureManager.SetFeatureConfigurations(updates, store);
+            if (status != 0) lastStatus = status;
+
+            sb.AppendLine(status == 0
+                ? LocalizationService.T($"{store}: {updates.Length} özel yapılandırma sıfırlandı.", $"{store}: Reset {updates.Length} custom overrides.")
+                : $"{store}: NTSTATUS 0x{status:X8}");
+        }
+
+        return new CommandResult
+        {
+            CommandLine = $"FullReset(store={storeMode})",
+            ExitCode = lastStatus,
+            StandardOutput = sb.ToString().Trim(),
+            StandardError = lastStatus != 0 ? $"NTSTATUS 0x{lastStatus:X8}" : ""
+        };
+    }
+
+    public CommandResult FixLkgStore()
+    {
+        bool ok = FeatureManager.FixLKGStore();
+        return new CommandResult
+        {
+            CommandLine = "FixLKGStore()",
+            ExitCode = ok ? 0 : 1,
+            StandardOutput = ok
+                ? LocalizationService.T("LKG geri alma deposu başarıyla onarıldı.", "LKG rollback store repaired successfully.")
+                : "",
+            StandardError = ok ? "" : LocalizationService.T("LKG onarımı başarısız oldu (yönetici yetkisi gerekir).", "LKG repair failed (administrator privileges required).")
+        };
+    }
+
+    public CommandResult FixServicePriorityOverrides()
+    {
+        int lastStatus = 0;
+        var sb = new StringBuilder();
+
+        foreach (var store in ResolveStores("both"))
+        {
+            var configs = FeatureManager.QueryAllFeatureConfigurations(store);
+            if (configs == null) continue;
+
+            var serviceOverrides = configs
+                .Where(c => c.Priority == RTL_FEATURE_CONFIGURATION_PRIORITY.Service && !c.IsWexpConfiguration)
+                .ToList();
+
+            if (serviceOverrides.Count == 0)
+            {
+                sb.AppendLine(LocalizationService.T(
+                    $"{store}: Taşınacak Servis öncelikli geçersiz kılma bulunamadı.",
+                    $"{store}: No Service-priority overrides found."));
+                continue;
+            }
+
+            var updates = new List<RTL_FEATURE_CONFIGURATION_UPDATE>();
+            foreach (var c in serviceOverrides)
+            {
+                var op = RTL_FEATURE_CONFIGURATION_OPERATION.FeatureState;
+                if (c.Variant > 0 || c.VariantPayloadKind != RTL_FEATURE_VARIANT_PAYLOAD_KIND.None || c.VariantPayload > 0)
+                    op |= RTL_FEATURE_CONFIGURATION_OPERATION.VariantState;
+
+                updates.Add(new RTL_FEATURE_CONFIGURATION_UPDATE
+                {
+                    FeatureId = c.FeatureId,
+                    Priority = RTL_FEATURE_CONFIGURATION_PRIORITY.Service,
+                    Operation = RTL_FEATURE_CONFIGURATION_OPERATION.ResetState
+                });
+                updates.Add(new RTL_FEATURE_CONFIGURATION_UPDATE
+                {
+                    FeatureId = c.FeatureId,
+                    Priority = RTL_FEATURE_CONFIGURATION_PRIORITY.User,
+                    EnabledState = c.EnabledState,
+                    Variant = c.Variant,
+                    VariantPayloadKind = c.VariantPayloadKind,
+                    VariantPayload = c.VariantPayload,
+                    Operation = op
+                });
+            }
+
+            int status = FeatureManager.SetFeatureConfigurations(updates.ToArray(), store);
+            if (status != 0) lastStatus = status;
+            else if (store == RTL_FEATURE_CONFIGURATION_TYPE.Boot) TryMarkBootPending();
+
+            sb.AppendLine(status == 0
+                ? LocalizationService.T($"{store}: {serviceOverrides.Count} kayıt Kullanıcı önceliğine taşındı.", $"{store}: Moved {serviceOverrides.Count} entries to User priority.")
+                : $"{store}: NTSTATUS 0x{status:X8}");
+        }
+
+        return new CommandResult
+        {
+            CommandLine = "FixPriority()",
+            ExitCode = lastStatus,
+            StandardOutput = sb.ToString().Trim(),
+            StandardError = lastStatus != 0 ? $"NTSTATUS 0x{lastStatus:X8}" : ""
+        };
+    }
+
+    public CommandResult ExportBackup(string filePath, string storeMode = "both")
     {
         try
         {
-            return FeatureManager.QueryFeatureConfigurationChangeStamp();
+            var entries = new List<BackupFeatureEntry>();
+            foreach (var store in ResolveStores(storeMode))
+            {
+                var configs = FeatureManager.QueryAllFeatureConfigurations(store);
+                if (configs == null) continue;
+
+                foreach (var c in configs.Where(x => MutablePriorities.Contains(x.Priority)))
+                {
+                    entries.Add(new BackupFeatureEntry
+                    {
+                        FeatureId = c.FeatureId,
+                        Store = store.ToString(),
+                        EnabledState = c.EnabledState,
+                        Priority = c.Priority,
+                        Variant = c.Variant,
+                        VariantPayloadKind = c.VariantPayloadKind,
+                        VariantPayload = c.VariantPayload,
+                        IsExperiment = c.IsWexpConfiguration
+                    });
+                }
+            }
+
+            var json = JsonSerializer.Serialize(entries, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(filePath, json, Encoding.UTF8);
+
+            return new CommandResult
+            {
+                CommandLine = $"ExportBackup({Path.GetFileName(filePath)})",
+                ExitCode = 0,
+                StandardOutput = LocalizationService.T(
+                    $"{entries.Count} özellik yapılandırması dışa aktarıldı: {filePath}",
+                    $"Exported {entries.Count} feature configurations to: {filePath}")
+            };
         }
-        catch
+        catch (Exception ex)
         {
-            return 0;
+            return new CommandResult { ExitCode = -1, StandardError = ex.Message };
         }
+    }
+
+    public CommandResult ImportBackup(string filePath, string storeMode = "both", bool replaceExisting = false)
+    {
+        try
+        {
+            var json = File.ReadAllText(filePath, Encoding.UTF8);
+            var entries = JsonSerializer.Deserialize<List<BackupFeatureEntry>>(json) ?? new();
+
+            if (entries.Count == 0)
+            {
+                return new CommandResult
+                {
+                    CommandLine = $"ImportBackup({Path.GetFileName(filePath)})",
+                    ExitCode = 0,
+                    StandardOutput = LocalizationService.T(
+                        "Yedek dosyasında geri yüklenecek özellik yapılandırması bulunamadı.",
+                        "No feature configurations found in the backup file.")
+                };
+            }
+
+            if (replaceExisting)
+            {
+                var resetRes = FullReset(storeMode);
+                if (!resetRes.Success) return resetRes;
+            }
+
+            var targetStores = ResolveStores(storeMode).ToHashSet();
+            int lastStatus = 0;
+            var sb = new StringBuilder();
+
+            foreach (var store in targetStores)
+            {
+                var updates = entries
+                    .Where(e => storeMode != "both" || string.Equals(e.Store, store.ToString(), StringComparison.OrdinalIgnoreCase))
+                    .Where(e => MutablePriorities.Contains(e.Priority))
+                    .Select(e =>
+                    {
+                        var op = RTL_FEATURE_CONFIGURATION_OPERATION.FeatureState;
+                        if (e.Variant > 0 || e.VariantPayloadKind != RTL_FEATURE_VARIANT_PAYLOAD_KIND.None || e.VariantPayload > 0)
+                            op |= RTL_FEATURE_CONFIGURATION_OPERATION.VariantState;
+
+                        return new RTL_FEATURE_CONFIGURATION_UPDATE
+                        {
+                            FeatureId = e.FeatureId,
+                            Priority = e.Priority,
+                            EnabledState = e.EnabledState,
+                            EnabledStateOptions = e.IsExperiment ? RTL_FEATURE_ENABLED_STATE_OPTIONS.WexpConfig : RTL_FEATURE_ENABLED_STATE_OPTIONS.None,
+                            Variant = e.Variant,
+                            VariantPayloadKind = e.VariantPayloadKind,
+                            VariantPayload = e.VariantPayload,
+                            Operation = op
+                        };
+                    })
+                    .ToArray();
+
+                if (updates.Length == 0) continue;
+
+                int status = FeatureManager.SetFeatureConfigurations(updates, store);
+                if (status != 0) lastStatus = status;
+                else if (store == RTL_FEATURE_CONFIGURATION_TYPE.Boot) TryMarkBootPending();
+
+                sb.AppendLine(status == 0
+                    ? LocalizationService.T($"{store}: {updates.Length} yapılandırma geri yüklendi.", $"{store}: Restored {updates.Length} configurations.")
+                    : $"{store}: NTSTATUS 0x{status:X8}");
+            }
+
+            return new CommandResult
+            {
+                CommandLine = $"ImportBackup({Path.GetFileName(filePath)})",
+                ExitCode = lastStatus,
+                StandardOutput = sb.ToString().Trim(),
+                StandardError = lastStatus != 0 ? $"NTSTATUS 0x{lastStatus:X8}" : ""
+            };
+        }
+        catch (Exception ex)
+        {
+            return new CommandResult { ExitCode = -1, StandardError = ex.Message };
+        }
+    }
+
+    public CommandResult AddSubscription(IEnumerable<uint> featureIds, ushort kind, ushort options, string targetHex)
+    {
+        if (!ulong.TryParse(targetHex.Replace("0x", "", StringComparison.OrdinalIgnoreCase), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var target))
+            return new CommandResult { ExitCode = -1, StandardError = LocalizationService.T("Geçersiz Hex WNF State ID.", "Invalid Hex WNF State ID.") };
+
+        var subs = featureIds.Select(id => new RTL_FEATURE_USAGE_SUBSCRIPTION_DETAILS
+        {
+            FeatureId = id,
+            ReportingKind = kind,
+            ReportingOptions = options,
+            ReportingTarget = target
+        }).ToArray();
+
+        int s1 = FeatureManager.AddFeatureUsageSubscriptions(subs);
+        int s2 = FeatureManager.AddFeatureUsageSubscriptionsToRegistry(subs);
+        int code = s1 != 0 ? s1 : s2;
+
+        return new CommandResult
+        {
+            CommandLine = "AddSubscription()",
+            ExitCode = code,
+            StandardOutput = code == 0 ? LocalizationService.T("Abonelik eklendi.", "Subscription added.") : "",
+            StandardError = code != 0 ? $"NTSTATUS 0x{code:X8}" : ""
+        };
+    }
+
+    public CommandResult RemoveSubscription(IEnumerable<uint> featureIds, ushort kind, string targetHex)
+    {
+        if (!ulong.TryParse(targetHex.Replace("0x", "", StringComparison.OrdinalIgnoreCase), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var target))
+            return new CommandResult { ExitCode = -1, StandardError = LocalizationService.T("Geçersiz Hex WNF State ID.", "Invalid Hex WNF State ID.") };
+
+        var subs = featureIds.Select(id => new RTL_FEATURE_USAGE_SUBSCRIPTION_DETAILS
+        {
+            FeatureId = id,
+            ReportingKind = kind,
+            ReportingTarget = target
+        }).ToArray();
+
+        int s1 = FeatureManager.RemoveFeatureUsageSubscriptions(subs);
+        int s2 = FeatureManager.RemoveFeatureUsageSubscriptionsFromRegistry(subs);
+        int code = s1 != 0 ? s1 : s2;
+
+        return new CommandResult
+        {
+            CommandLine = "RemoveSubscription()",
+            ExitCode = code,
+            StandardOutput = code == 0 ? LocalizationService.T("Abonelik silindi.", "Subscription removed.") : "",
+            StandardError = code != 0 ? $"NTSTATUS 0x{code:X8}" : ""
+        };
+    }
+
+    public CommandResult NotifyUsage(IEnumerable<uint> featureIds, ushort kind, ushort options)
+    {
+        int lastCode = 0;
+        foreach (var id in featureIds)
+        {
+            var report = new RTL_FEATURE_USAGE_REPORT
+            {
+                FeatureId = id,
+                ReportingKind = kind,
+                ReportingOptions = options
+            };
+            int code = FeatureManager.NotifyFeatureUsage(ref report);
+            if (code != 0) lastCode = code;
+        }
+
+        return new CommandResult
+        {
+            CommandLine = "NotifyUsage()",
+            ExitCode = lastCode,
+            StandardOutput = lastCode == 0 ? LocalizationService.T("Kullanım bildirimi gönderildi.", "Usage notification fired.") : "",
+            StandardError = lastCode != 0 ? $"NTSTATUS 0x{lastCode:X8}" : ""
+        };
+    }
+
+    public ulong GetChangestamp()
+    {
+        try { return FeatureManager.QueryFeatureConfigurationChangeStamp(); }
+        catch { return 0; }
     }
 
     public (BSD_FEATURE_CONFIGURATION_STATE State, string Label, string Description) GetLkgStatus()
@@ -215,95 +676,46 @@ public class ViVeService
                 });
             }
         }
-        catch
-        {
-            // Return empty on error
-        }
+        catch { }
 
         return result;
     }
 
-    public static string BuildIdOrNameArguments(string rawInput)
+    private static IEnumerable<RTL_FEATURE_CONFIGURATION_TYPE> ResolveStores(string storeMode) => storeMode.ToLowerInvariant() switch
     {
-        var tokens = rawInput
-            .Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(t => t.Trim())
-            .Where(t => !string.IsNullOrEmpty(t))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        "runtime" => new[] { RTL_FEATURE_CONFIGURATION_TYPE.Runtime },
+        "boot" => new[] { RTL_FEATURE_CONFIGURATION_TYPE.Boot },
+        _ => new[] { RTL_FEATURE_CONFIGURATION_TYPE.Runtime, RTL_FEATURE_CONFIGURATION_TYPE.Boot }
+    };
 
-        var ids = new List<string>();
-        var names = new List<string>();
+    private static CommandResult ApplyUpdatesToStores(RTL_FEATURE_CONFIGURATION_UPDATE[] updates, string storeMode, string label)
+    {
+        var sb = new StringBuilder();
+        int lastStatus = 0;
 
-        foreach (var token in tokens)
+        foreach (var store in ResolveStores(storeMode))
         {
-            if (uint.TryParse(token, out _))
-                ids.Add(token);
-            else
-                names.Add(token);
+            int status = FeatureManager.SetFeatureConfigurations(updates, store);
+            if (status != 0) lastStatus = status;
+            else if (store == RTL_FEATURE_CONFIGURATION_TYPE.Boot) TryMarkBootPending();
+
+            sb.AppendLine(status == 0
+                ? LocalizationService.T($"{store} deposu güncellendi ({updates.Length} işlem).", $"{store} store updated ({updates.Length} operations).")
+                : $"{store}: NTSTATUS 0x{status:X8}");
         }
 
-        var parts = new List<string>();
-        if (ids.Count > 0) parts.Add($"/id:{string.Join(",", ids)}");
-        if (names.Count > 0) parts.Add($"/name:{string.Join(",", names)}");
-
-        return string.Join(" ", parts);
+        return new CommandResult
+        {
+            CommandLine = $"{label} (store={storeMode})",
+            ExitCode = lastStatus,
+            StandardOutput = sb.ToString().Trim(),
+            StandardError = lastStatus != 0 ? $"NTSTATUS 0x{lastStatus:X8}" : ""
+        };
     }
 
-    public async Task<CommandResult> RunViVeToolAsync(string arguments, CancellationToken cancellationToken = default)
+    private static void TryMarkBootPending()
     {
-        var result = new CommandResult
-        {
-            CommandLine = $"ViVeTool.exe {arguments}"
-        };
-
-        if (!IsViVeToolAvailable())
-        {
-            result.ExitCode = -1;
-            result.StandardError = LocalizationService.T(
-                $"ViVeTool.exe bulunamadı: {ViVeToolExePath}",
-                $"ViVeTool.exe not found: {ViVeToolExePath}");
-            return result;
-        }
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = ViVeToolExePath,
-            Arguments = arguments,
-            WorkingDirectory = ViVeToolDirectory,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-
-        using var process = new Process { StartInfo = psi };
-        var stdout = new StringBuilder();
-        var stderr = new StringBuilder();
-
-        process.OutputDataReceived += (_, e) => { if (e.Data != null) stdout.AppendLine(e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data != null) stderr.AppendLine(e.Data); };
-
-        process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        try
-        {
-            await process.WaitForExitAsync(cancellationToken);
-            result.ExitCode = process.ExitCode;
-        }
-        catch (OperationCanceledException)
-        {
-            try { if (!process.HasExited) process.Kill(true); } catch { }
-            result.ExitCode = -2;
-            stderr.AppendLine(LocalizationService.T("İşlem iptal edildi.", "Operation cancelled."));
-        }
-
-        result.StandardOutput = stdout.ToString().Trim();
-        result.StandardError = stderr.ToString().Trim();
-        return result;
+        try { FeatureManager.SetBootFeatureConfigurationState(BSD_FEATURE_CONFIGURATION_STATE.BootPending); }
+        catch { }
     }
 }

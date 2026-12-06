@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -35,10 +34,12 @@ public partial class MainWindow : Window
         LocalizationService.SetLanguage(_settings.Language);
         App.ApplyTheme(_isDarkTheme);
 
-        _vive = new ViVeService(_settings.ViVeToolDirectory);
-        TxtViVeDir.Text = _settings.ViVeToolDirectory;
-        TxtAppVersion.Text = $"v{UpdateService.GetCurrentVersion()}";
-        Title = $"WinFeatureLab v{UpdateService.GetCurrentVersion()}";
+        _vive = new ViVeService();
+        var ver = UpdateService.GetCurrentVersion();
+        TxtAppVersion.Text = $"v{ver}";
+        TxtAboutTitle.Text = $"WinFeatureLab v{ver}";
+        RunFooterVersion.Text = $"WinFeatureLab v{ver}";
+        Title = $"WinFeatureLab v{ver}";
 
         ApplyLocalization();
         Loaded += MainWindow_Loaded;
@@ -46,15 +47,26 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        if (GridFeatures.SelectedItem is FeatureItem selItem)
+        {
+            TxtSelectedDetail.Text =
+                $"[{selItem.Category}]  ID: {selItem.FeatureId}  •  {selItem.StateText}  •  {selItem.PriorityText}\n" +
+                $"{selItem.LocalizedSummary}   |   {selItem.DisplayName}";
+        }
+        else
+        {
+            TxtSelectedDetail.Text = LocalizationService.T(
+                "Tablodan bir satıra tıkladığınızda o özelliğin açıklaması ve detayları burada görünür.",
+                "Click any row in the table to view its full explanation and details here.");
+        }
+
         UpdateAdminBadge();
-        UpdateDirectoryStatus();
         await LoadAllDataAsync();
+        UpdateEngineStatus();
         _isInitialized = true;
 
-        // Non-blocking startup update check
         _ = CheckUpdatesSilentlyAsync();
 
-        // Optional automated screenshot capture for documentation
         var args = Environment.GetCommandLineArgs();
         int capIdx = Array.IndexOf(args, "--capture-docs");
         if (capIdx >= 0 && capIdx + 1 < args.Length)
@@ -69,15 +81,12 @@ public partial class MainWindow : Window
         Directory.CreateDirectory(outDir);
         await Task.Delay(350);
 
-        // 1. Dark Theme + TR + Catalog
         SaveVisualPng(Path.Combine(outDir, "catalog-dark-tr.png"));
 
-        // 2. Dark Theme + TR + All Features tab
         TabAllFeatures.IsSelected = true;
         await Task.Delay(300);
         SaveVisualPng(Path.Combine(outDir, "all-features-dark-tr.png"));
 
-        // 3. Light Theme + EN + Catalog
         TabCatalog.IsSelected = true;
         _isDarkTheme = false;
         LocalizationService.SetLanguage("EN");
@@ -86,7 +95,6 @@ public partial class MainWindow : Window
         await Task.Delay(350);
         SaveVisualPng(Path.Combine(outDir, "catalog-light-en.png"));
 
-        // Restore saved preferences
         _isDarkTheme = _settings.IsDarkTheme;
         LocalizationService.SetLanguage(_settings.Language);
         App.ApplyTheme(_isDarkTheme);
@@ -114,11 +122,9 @@ public partial class MainWindow : Window
     {
         bool tr = LocalizationService.IsTurkish;
 
-        // Language button highlight
         BtnLangTr.Style = (Style)Application.Current.Resources[tr ? "PrimaryButton" : "ModernButton"];
         BtnLangEn.Style = (Style)Application.Current.Resources[tr ? "ModernButton" : "PrimaryButton"];
 
-        // Header
         BtnTheme.Content = _isDarkTheme
             ? LocalizationService.T("Açık Tema", "Light Theme")
             : LocalizationService.T("Koyu Tema", "Dark Theme");
@@ -135,7 +141,6 @@ public partial class MainWindow : Window
                 "Windows 11 Gizli Özellik Yönetim Stüdyosu",
                 "Windows 11 Hidden Feature Studio");
 
-        // Banners
         TxtRebootBanner.Text = LocalizationService.T(
             "Özellik yapılandırması güncellendi. Değişikliklerin tam olarak uygulanması için bilgisayarınızı yeniden başlatmanız önerilir.",
             "Feature configuration updated. Restarting your PC is recommended for all changes to take full effect.");
@@ -143,14 +148,12 @@ public partial class MainWindow : Window
         BtnDownloadUpdate.Content = LocalizationService.T("Güncellemeyi İndir", "Download Update");
         BtnCloseUpdateBanner.Content = LocalizationService.T("Kapat", "Dismiss");
 
-        // Tabs
         TabCatalog.Header = LocalizationService.T("Popüler Özellikler", "Popular Features");
         TabAllFeatures.Header = LocalizationService.T("Tüm Özellikler (Gelişmiş)", "All Features (Advanced)");
         TabBackup.Header = LocalizationService.T("Yedekleme ve Bakım", "Backup & Maintenance");
         TabSubscriptions.Header = LocalizationService.T("Abonelikler", "Subscriptions");
-        TabSettingsAbout.Header = LocalizationService.T("Ayarlar ve Hakkında", "Settings & About");
+        TabSettingsAbout.Header = LocalizationService.T("Hakkında", "About");
 
-        // Catalog Tab
         TxtCatalogTitle.Text = LocalizationService.T(
             "Windows 11 Gizli Özellik Kataloğu — Ne İşe Yarar, Nerede Görünür?",
             "Windows 11 Hidden Feature Catalog — What It Does & Where to Find It");
@@ -168,7 +171,6 @@ public partial class MainWindow : Window
             "Katalogda ara (ör. pil, başlat, sağ tık, koyu tema, recall)...",
             "Search catalog (e.g. battery, start menu, context menu, dark mode, recall)...");
 
-        // All Features Tab
         TxtQuickTitle.Text = LocalizationService.T("Hızlı Özellik İşlemi (ID veya Özellik Adı)", "Quick Feature Action (ID or Name)");
         TxtFeatureInput.Tag = LocalizationService.T("Özellik ID veya adı girin (ör. 47205210, 48822452)...", "Enter Feature ID or name (e.g. 47205210, 48822452)...");
         BtnQuickEnable.Content = LocalizationService.T("Etkinleştir", "Enable");
@@ -176,14 +178,14 @@ public partial class MainWindow : Window
         BtnQuickReset.Content = LocalizationService.T("Sıfırla", "Reset");
         BtnQuickQuery.Content = LocalizationService.T("Sorgula", "Query");
         ExpAdvanced.Header = LocalizationService.T(
-            "Gelişmiş Komut Seçenekleri (Depo, Öncelik, Varyant, Deneysel)",
-            "Advanced Command Options (Store, Priority, Variant, Experiment)");
-        LblAdvStore.Text = LocalizationService.T("Hedef Depo (/store)", "Target Store (/store)");
-        LblAdvPriority.Text = LocalizationService.T("Öncelik (/priority)", "Priority (/priority)");
+            "Gelişmiş Seçenekler (Depo, Öncelik, Varyant, Deneysel)",
+            "Advanced Options (Store, Priority, Variant, Experiment)");
+        LblAdvStore.Text = LocalizationService.T("Hedef Depo", "Target Store");
+        LblAdvPriority.Text = LocalizationService.T("Öncelik", "Priority");
         LblAdvVariant.Text = LocalizationService.T("Varyant (0-63)", "Variant (0-63)");
         LblAdvPayloadKind.Text = LocalizationService.T("Varyant Yük Türü", "Payload Kind");
         LblAdvPayload.Text = LocalizationService.T("Varyant Yükü", "Payload");
-        ChkExperiment.Content = LocalizationService.T("Deneysel (/experiment)", "Experiment (/experiment)");
+        ChkExperiment.Content = LocalizationService.T("Deneysel (Experiment)", "Experiment");
 
         CmbViewConfigured.Content = LocalizationService.T("Sistemde Yapılandırılmışlar", "Configured in System");
         CmbViewDict.Content = LocalizationService.T("Tüm Özellik Sözlüğü (17.000+)", "Full Dictionary (17,000+)");
@@ -212,9 +214,9 @@ public partial class MainWindow : Window
         BtnSelDisable.Content = LocalizationService.T("Devre Dışı", "Disable");
         BtnSelReset.Content = LocalizationService.T("Sıfırla", "Reset");
 
-        CtxEnable.Header = LocalizationService.T("Seçileni Etkinleştir (/enable)", "Enable Selected (/enable)");
-        CtxDisable.Header = LocalizationService.T("Seçileni Devre Dışı Bırak (/disable)", "Disable Selected (/disable)");
-        CtxReset.Header = LocalizationService.T("Seçileni Sıfırla (/reset)", "Reset Selected (/reset)");
+        CtxEnable.Header = LocalizationService.T("Seçileni Etkinleştir", "Enable Selected");
+        CtxDisable.Header = LocalizationService.T("Seçileni Devre Dışı Bırak", "Disable Selected");
+        CtxReset.Header = LocalizationService.T("Seçileni Sıfırla", "Reset Selected");
         CtxCopyId.Header = LocalizationService.T("Özellik ID Kopyala", "Copy Feature ID");
         CtxCopyName.Header = LocalizationService.T("Özellik Adını Kopyala", "Copy Feature Name");
         CtxSendInput.Header = LocalizationService.T("Hızlı İşlem Kutusuna Aktar", "Send to Quick Input");
@@ -226,74 +228,78 @@ public partial class MainWindow : Window
         ColState.Header = LocalizationService.T("Durum", "State");
         ColPriority.Header = LocalizationService.T("Öncelik", "Priority");
 
-        // Backup & Maintenance Tab
-        TxtExportTitle.Text = LocalizationService.T("Yapılandırmaları Yedekle (/export)", "Export Feature Backup (/export)");
+        TxtExportTitle.Text = LocalizationService.T("Yapılandırmaları Yedekle (Dışa Aktar)", "Export Feature Backup");
         TxtExportDesc.Text = LocalizationService.T(
-            "Sistemdeki tüm özel özellik yapılandırmalarını bir .bin dosyasına yedekler.",
-            "Exports all custom feature configurations to a .bin backup file.");
+            "Sistemdeki tüm özel özellik yapılandırmalarını okunabilir bir .json dosyasına yedekler.",
+            "Exports all custom feature configurations to a readable .json backup file.");
         LblExportStore.Text = LocalizationService.T("Depo:", "Store:");
-        BtnExport.Content = LocalizationService.T("Yedek Dosyası Oluştur (.bin)", "Create Backup File (.bin)");
+        BtnExport.Content = LocalizationService.T("Yedek Dosyası Oluştur (.json)", "Create Backup File (.json)");
 
-        TxtImportTitle.Text = LocalizationService.T("Yedekten Geri Yükle (/import)", "Import Feature Backup (/import)");
+        TxtImportTitle.Text = LocalizationService.T("Yedekten Geri Yükle (İçe Aktar)", "Import Feature Backup");
         TxtImportDesc.Text = LocalizationService.T(
-            "Daha önce dışa aktarılmış .bin dosyasındaki özellik yapılandırmalarını sisteme geri yükler.",
-            "Restores feature configurations from a previously exported .bin file.");
+            "Daha önce dışa aktarılmış .json dosyasındaki özellik yapılandırmalarını sisteme geri yükler.",
+            "Restores feature configurations from a previously exported .json backup file.");
         LblImportStore.Text = LocalizationService.T("Depo:", "Store:");
-        ChkImportReplace.Content = LocalizationService.T("Önce mevcutları sıfırla (/replace)", "Reset existing first (/replace)");
+        ChkImportReplace.Content = LocalizationService.T("Önce mevcutları sıfırla", "Reset existing first");
         BtnImport.Content = LocalizationService.T("Yedek Dosyası Seç ve Geri Yükle", "Select Backup & Restore");
 
-        TxtMaintTitle.Text = LocalizationService.T("Sistem Bakımı ve Güncellemeler", "System Maintenance & Updates");
-        BtnLkgStatus.Content = LocalizationService.T("LKG Durumu (/lkgstatus)", "LKG Status (/lkgstatus)");
-        BtnFixLkg.Content = LocalizationService.T("LKG Onar (/fixlkg)", "Fix LKG (/fixlkg)");
-        BtnFixPriority.Content = LocalizationService.T("Öncelikleri Düzelt (/fixpriority)", "Fix Priority (/fixpriority)");
-        BtnAppUpdate.Content = LocalizationService.T("ViVeTool Güncelle (/appupdate)", "Update ViVeTool (/appupdate)");
-        BtnDictUpdate.Content = LocalizationService.T("Sözlüğü Güncelle (/dictupdate)", "Update Dictionary (/dictupdate)");
+        TxtMaintTitle.Text = LocalizationService.T("Sistem Bakımı ve Onarım", "System Maintenance & Repair");
+        BtnLkgStatus.Content = LocalizationService.T("LKG Durumunu Sorgula", "Query LKG Status");
+        BtnFixLkg.Content = LocalizationService.T("LKG Bozulmasını Onar", "Repair LKG Store");
+        BtnFixPriority.Content = LocalizationService.T("Öncelikleri Düzelt", "Fix Service Priority");
 
-        TxtFullResetTitle.Text = LocalizationService.T("Tehlikeli Bölge — Tam Sıfırlama (/fullreset)", "Danger Zone — Full Reset (/fullreset)");
+        TxtFullResetTitle.Text = LocalizationService.T("Tehlikeli Bölge — Tam Sıfırlama", "Danger Zone — Full Reset");
         TxtFullResetDesc.Text = LocalizationService.T(
             "Tüm özel özellik yapılandırmalarını kaldırarak temiz kurulum durumuna döndürür.",
             "Removes all custom feature overrides and reverts to a clean install state.");
         LblResetStore.Text = LocalizationService.T("Depo:", "Store:");
         LblResetPriority.Text = LocalizationService.T("Öncelik:", "Priority:");
-        BtnFullReset.Content = LocalizationService.T("Tüm Özel Özellikleri Sıfırla (/fullreset)", "Reset All Custom Features (/fullreset)");
+        BtnFullReset.Content = LocalizationService.T("Tüm Özel Özellikleri Sıfırla", "Reset All Custom Features");
 
-        // Subscriptions Tab
         TxtSubTitle.Text = LocalizationService.T("Kullanım Aboneliği Ekle / Sil / Bildir", "Add / Remove / Notify Usage Subscriptions");
         LblSubFeature.Text = LocalizationService.T("Özellik ID / Ad", "Feature ID / Name");
         LblSubKind.Text = LocalizationService.T("Raporlama Türü (0-65535)", "Reporting Kind (0-65535)");
         LblSubOpt.Text = LocalizationService.T("Seçenekler (0-65535)", "Options (0-65535)");
         LblSubTarget.Text = LocalizationService.T("Hedef WNF State ID (Hex)", "Target WNF State ID (Hex)");
-        BtnAddSub.Content = LocalizationService.T("Ekle (/addsub)", "Add (/addsub)");
-        BtnDelSub.Content = LocalizationService.T("Sil (/delsub)", "Delete (/delsub)");
-        BtnNotifyUsage.Content = LocalizationService.T("Bildir (/notifyusage)", "Notify (/notifyusage)");
+        BtnAddSub.Content = LocalizationService.T("Ekle", "Add");
+        BtnDelSub.Content = LocalizationService.T("Sil", "Delete");
+        BtnNotifyUsage.Content = LocalizationService.T("Bildir", "Notify");
         ColSubId.Header = LocalizationService.T("Özellik ID", "Feature ID");
         ColSubName.Header = LocalizationService.T("Özellik Adı", "Feature Name");
         ColSubKind.Header = LocalizationService.T("Raporlama Türü", "Reporting Kind");
         ColSubOpt.Header = LocalizationService.T("Seçenekler", "Options");
         ColSubTarget.Header = LocalizationService.T("Hedef WNF ID", "Target WNF ID");
 
-        // Settings & About Tab
-        TxtDirTitle.Text = LocalizationService.T("ViVeTool Konumu", "ViVeTool Directory");
-        TxtDirDesc.Text = LocalizationService.T(
-            "ViVeTool.exe, Albacore.ViVe.dll ve FeatureDictionary.pfs dosyalarının bulunduğu klasör:",
-            "Folder containing ViVeTool.exe, Albacore.ViVe.dll, and FeatureDictionary.pfs:");
-        BtnBrowseDir.Content = LocalizationService.T("Klasör Seç...", "Browse...");
-        BtnSaveDir.Content = LocalizationService.T("Kaydet ve Yükle", "Save & Reload");
-        BtnOpenDir.Content = LocalizationService.T("Klasörü Aç", "Open Folder");
+        TxtEngineTitle.Text = LocalizationService.T("Yerleşik Özellik Motoru (Bağımsız Çalışma)", "Built-in Feature Engine (Standalone)");
+        TxtEngineDesc.Text = LocalizationService.T(
+            "WinFeatureLab harici ViVeTool.exe gerektirmez. Doğrudan dahili Albacore.ViVe kütüphanesi ve gömülü özellik sözlüğü üzerinden çalışır.",
+            "WinFeatureLab does not require an external ViVeTool.exe. It runs directly on the embedded Albacore.ViVe engine and bundled feature dictionary.");
         TxtAboutDesc.Text = LocalizationService.T(
-            "Windows 11 gizli özelliklerini (ViVeTool v0.3.4 altyapısıyla) kolay, anlaşılır ve güvenli şekilde yönetmek için geliştirilmiş çift dilli (TR/EN) masaüstü uygulaması.",
-            "Modern bilingual (TR/EN) Windows 11 desktop application for safely exploring, toggling, and managing hidden Windows features powered by ViVeTool v0.3.4.");
+            "Windows 11 gizli özelliklerini harici araç gerektirmeden kolay, anlaşılır ve güvenli şekilde yönetmek için geliştirilmiş çift dilli (TR/EN) masaüstü uygulaması.",
+            "Standalone bilingual (TR/EN) Windows 11 desktop application for safely exploring, toggling, and managing hidden Windows features with zero external dependencies.");
         RunDevLabel.Text = LocalizationService.T("Geliştirici: ", "Developer: ");
         RunLicenseLabel.Text = LocalizationService.T("Lisans: ", "License: ");
         BtnCheckUpdates.Content = LocalizationService.T("Güncellemeleri Kontrol Et", "Check for Updates");
 
-        // Terminal Log
-        TxtLogHeader.Text = LocalizationService.T("Canlı ViVeTool Komut Çıktısı", "Live ViVeTool Command Output");
-        BtnCopyLog.Content = LocalizationService.T("Çıktıyı Kopyala", "Copy Output");
+        TxtLogHeader.Text = LocalizationService.T("Canlı İşlem Günlüğü", "Live Operation Log");
+        BtnCopyLog.Content = LocalizationService.T("Günlüğü Kopyala", "Copy Log");
         BtnClearLog.Content = LocalizationService.T("Temizle", "Clear");
 
+        if (GridFeatures.SelectedItem is FeatureItem selItem)
+        {
+            TxtSelectedDetail.Text =
+                $"[{selItem.Category}]  ID: {selItem.FeatureId}  •  {selItem.StateText}  •  {selItem.PriorityText}\n" +
+                $"{selItem.LocalizedSummary}   |   {selItem.DisplayName}";
+        }
+        else
+        {
+            TxtSelectedDetail.Text = LocalizationService.T(
+                "Tablodan bir satıra tıkladığınızda o özelliğin açıklaması ve detayları burada görünür.",
+                "Click any row in the table to view its full explanation and details here.");
+        }
+
         UpdateAdminBadge();
-        UpdateDirectoryStatus();
+        UpdateEngineStatus();
 
         if (_isInitialized)
         {
@@ -313,17 +319,12 @@ public partial class MainWindow : Window
         BadgeAdmin.SetResourceReference(Border.BackgroundProperty, isAdmin ? "SuccessBgBrush" : "DangerBgBrush");
     }
 
-    private void UpdateDirectoryStatus()
+    private void UpdateEngineStatus()
     {
-        bool hasExe = File.Exists(_vive.ViVeToolExePath);
-        bool hasDll = File.Exists(Path.Combine(_vive.ViVeToolDirectory, "Albacore.ViVe.dll"));
         bool hasDict = File.Exists(_vive.DictionaryPath);
-
-        string ok = LocalizationService.T("Bulundu", "Found");
-        string miss = LocalizationService.T("Eksik", "Missing");
-        TxtDirStatus.Text = $"ViVeTool.exe: {(hasExe ? ok : miss)}   |   " +
-                            $"Albacore.ViVe.dll: {(hasDll ? ok : miss)}   |   " +
-                            $"FeatureDictionary.pfs: {(hasDict ? ok : miss)}";
+        TxtEngineStatus.Text = LocalizationService.T(
+            $"Albacore.ViVe Motoru: Dahili & Aktif   •   Sözlük: {(hasDict ? $"{_dictCount:N0} özellik yüklü" : "Eksik")}",
+            $"Albacore.ViVe Engine: Built-in & Active   •   Dictionary: {(hasDict ? $"{_dictCount:N0} features loaded" : "Missing")}");
     }
 
     private async Task CheckUpdatesSilentlyAsync()
@@ -405,8 +406,8 @@ public partial class MainWindow : Window
             if (!_isInitialized)
             {
                 AppendLog(LocalizationService.T(
-                    $"WinFeatureLab v{UpdateService.GetCurrentVersion()} hazır. Sözlükten {dictCount:N0} özellik yüklendi.",
-                    $"WinFeatureLab v{UpdateService.GetCurrentVersion()} ready. Loaded {dictCount:N0} features from dictionary."));
+                    $"WinFeatureLab v{UpdateService.GetCurrentVersion()} hazır (Yerleşik Albacore.ViVe motoru). Sözlükten {dictCount:N0} özellik yüklendi.",
+                    $"WinFeatureLab v{UpdateService.GetCurrentVersion()} ready (Built-in Albacore.ViVe engine). Loaded {dictCount:N0} features."));
             }
         }
         catch (Exception ex)
@@ -426,7 +427,6 @@ public partial class MainWindow : Window
         var search = (TxtCuratedSearch.Text ?? string.Empty).Trim();
 
         IEnumerable<CuratedFeature> q = _allCuratedFeatures;
-
         if (cat != "all")
             q = q.Where(x => string.Equals(x.CategoryKey, cat, StringComparison.OrdinalIgnoreCase));
 
@@ -499,37 +499,24 @@ public partial class MainWindow : Window
         return fallback;
     }
 
-    private string BuildEnableDisableExtraArgs()
+    private static RTL_FEATURE_CONFIGURATION_PRIORITY ParsePriority(string tag) => tag.ToLowerInvariant() switch
     {
-        var sb = new StringBuilder();
-        var store = GetSelectedTag(CmbActionStore, "both");
-        if (store != "both") sb.Append($" /store:{store}");
+        "safeguard" => RTL_FEATURE_CONFIGURATION_PRIORITY.Safeguard,
+        "service" => RTL_FEATURE_CONFIGURATION_PRIORITY.Service,
+        "dynamic" => RTL_FEATURE_CONFIGURATION_PRIORITY.Dynamic,
+        "userpolicy" => RTL_FEATURE_CONFIGURATION_PRIORITY.UserPolicy,
+        "test" => RTL_FEATURE_CONFIGURATION_PRIORITY.Test,
+        _ => RTL_FEATURE_CONFIGURATION_PRIORITY.User
+    };
 
-        var priority = GetSelectedTag(CmbActionPriority, "user");
-        if (priority != "user") sb.Append($" /priority:{priority}");
-
-        if (uint.TryParse(TxtVariant.Text.Trim(), out uint variant) && variant > 0 && variant <= 63)
-            sb.Append($" /variant:{variant}");
-
-        var payloadKind = GetSelectedTag(CmbVariantPayloadKind, "none");
-        if (payloadKind != "none") sb.Append($" /variantpayloadkind:{payloadKind}");
-
-        if (uint.TryParse(TxtVariantPayload.Text.Trim(), out uint payload) && payload > 0)
-            sb.Append($" /variantpayload:{payload}");
-
-        if (ChkExperiment.IsChecked == true)
-            sb.Append(" /experiment");
-
-        return sb.ToString();
-    }
-
-    private string BuildResetExtraArgs()
+    private static RTL_FEATURE_VARIANT_PAYLOAD_KIND ParsePayloadKind(string tag) => tag.ToLowerInvariant() switch
     {
-        var store = GetSelectedTag(CmbActionStore, "both");
-        return store != "both" ? $" /store:{store}" : "";
-    }
+        "resident" => RTL_FEATURE_VARIANT_PAYLOAD_KIND.Resident,
+        "external" => RTL_FEATURE_VARIANT_PAYLOAD_KIND.External,
+        _ => RTL_FEATURE_VARIANT_PAYLOAD_KIND.None
+    };
 
-    private async Task ExecuteViVeCommandAsync(string arguments, bool refreshAfter = true, bool showRebootHint = false)
+    private async Task ExecuteNativeOperationAsync(Func<CommandResult> operation, bool refreshAfter = true, bool showRebootHint = false)
     {
         if (_isBusy) return;
         _isBusy = true;
@@ -537,18 +524,18 @@ public partial class MainWindow : Window
 
         try
         {
-            AppendLog($"> ViVeTool.exe {arguments}");
-            var result = await _vive.RunViVeToolAsync(arguments);
+            var result = await Task.Run(operation);
 
+            if (!string.IsNullOrWhiteSpace(result.CommandLine))
+                AppendLog($"> {result.CommandLine}");
             if (!string.IsNullOrWhiteSpace(result.StandardOutput))
                 AppendLog(result.StandardOutput);
-
             if (!string.IsNullOrWhiteSpace(result.StandardError))
                 AppendLog($"[ERROR] {result.StandardError}");
 
             AppendLog(result.Success
                 ? LocalizationService.T("✓ İşlem başarıyla tamamlandı.", "✓ Operation completed successfully.")
-                : LocalizationService.T($"✗ İşlem hata koduyla sonlandı: {result.ExitCode}", $"✗ Operation exited with code: {result.ExitCode}"));
+                : LocalizationService.T($"✗ İşlem hata ile sonlandı (Kod: {result.ExitCode}).", $"✗ Operation failed (Code: {result.ExitCode})."));
             AppendLog(new string('─', 60));
 
             if (result.Success && showRebootHint)
@@ -576,6 +563,18 @@ public partial class MainWindow : Window
     }
 
     private List<FeatureItem> GetSelectedFeatures() => GridFeatures.SelectedItems.Cast<FeatureItem>().ToList();
+
+    private (string Store, RTL_FEATURE_CONFIGURATION_PRIORITY Priority, uint Variant, RTL_FEATURE_VARIANT_PAYLOAD_KIND PayloadKind, uint Payload, bool IsExp) ReadAdvancedOptions()
+    {
+        var store = GetSelectedTag(CmbActionStore, "both");
+        var priority = ParsePriority(GetSelectedTag(CmbActionPriority, "user"));
+        uint.TryParse(TxtVariant.Text.Trim(), out uint variant);
+        if (variant > 63) variant = 0;
+        var payloadKind = ParsePayloadKind(GetSelectedTag(CmbVariantPayloadKind, "none"));
+        uint.TryParse(TxtVariantPayload.Text.Trim(), out uint payload);
+        bool isExp = ChkExperiment.IsChecked == true;
+        return (store, priority, variant, payloadKind, payload, isExp);
+    }
 
     // === HEADER & LANGUAGE & UPDATE EVENTS ===
 
@@ -607,15 +606,9 @@ public partial class MainWindow : Window
     }
 
     private async void BtnRefreshAll_Click(object sender, RoutedEventArgs e) => await LoadAllDataAsync();
-
     private void BtnCloseRebootBanner_Click(object sender, RoutedEventArgs e) => RebootBanner.Visibility = Visibility.Collapsed;
-
     private void BtnCloseUpdateBanner_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
-
-    private void BtnDownloadUpdate_Click(object sender, RoutedEventArgs e)
-    {
-        OpenUrl(_latestReleaseUrl);
-    }
+    private void BtnDownloadUpdate_Click(object sender, RoutedEventArgs e) => OpenUrl(_latestReleaseUrl);
 
     private async void BtnCheckUpdates_Click(object sender, RoutedEventArgs e)
     {
@@ -627,18 +620,14 @@ public partial class MainWindow : Window
             var result = await UpdateService.CheckForUpdatesAsync();
             if (!result.Success)
             {
-                TxtUpdateStatus.Text = LocalizationService.T(
-                    "Güncelleme sunucusuna ulaşılamadı.",
-                    "Could not reach update server.");
+                TxtUpdateStatus.Text = LocalizationService.T("Güncelleme sunucusuna ulaşılamadı.", "Could not reach update server.");
                 return;
             }
 
             if (result.IsUpdateAvailable)
             {
                 _latestReleaseUrl = result.ReleaseUrl;
-                TxtUpdateStatus.Text = LocalizationService.T(
-                    $"Yeni sürüm: v{result.LatestVersion}",
-                    $"New version: v{result.LatestVersion}");
+                TxtUpdateStatus.Text = LocalizationService.T($"Yeni sürüm: v{result.LatestVersion}", $"New version: v{result.LatestVersion}");
 
                 var msg = LocalizationService.T(
                     $"Yeni sürüm mevcut: v{result.LatestVersion} (Mevcut: v{result.CurrentVersion})\n\n{result.ReleaseNotes}\n\nİndirme sayfasını açmak ister misiniz?",
@@ -649,9 +638,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                TxtUpdateStatus.Text = LocalizationService.T(
-                    $"Güncelsiniz (v{result.CurrentVersion})",
-                    $"Up to date (v{result.CurrentVersion})");
+                TxtUpdateStatus.Text = LocalizationService.T($"Güncelsiniz (v{result.CurrentVersion})", $"Up to date (v{result.CurrentVersion})");
             }
         }
         finally
@@ -668,92 +655,86 @@ public partial class MainWindow : Window
 
     private static void OpenUrl(string url)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-        }
+        try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true }); }
         catch { }
     }
 
     // === CURATED CATALOG EVENTS ===
 
-    private void CuratedFilter_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitialized) ApplyCuratedFilters();
-    }
-
-    private void TxtCuratedSearch_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_isInitialized) ApplyCuratedFilters();
-    }
+    private void CuratedFilter_Changed(object sender, SelectionChangedEventArgs e) { if (_isInitialized) ApplyCuratedFilters(); }
+    private void TxtCuratedSearch_TextChanged(object sender, TextChangedEventArgs e) { if (_isInitialized) ApplyCuratedFilters(); }
 
     private async void BtnCuratedEnable_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CuratedFeature item })
-            await ExecuteViVeCommandAsync($"/enable /id:{string.Join(",", item.FeatureIds)}", true, true);
+            await ExecuteNativeOperationAsync(() => _vive.SetFeatureStates(item.FeatureIds, RTL_FEATURE_ENABLED_STATE.Enabled), true, true);
     }
 
     private async void BtnCuratedDisable_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CuratedFeature item })
-            await ExecuteViVeCommandAsync($"/disable /id:{string.Join(",", item.FeatureIds)}", true, true);
+            await ExecuteNativeOperationAsync(() => _vive.SetFeatureStates(item.FeatureIds, RTL_FEATURE_ENABLED_STATE.Disabled), true, true);
     }
 
     private async void BtnCuratedReset_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CuratedFeature item })
-            await ExecuteViVeCommandAsync($"/reset /id:{string.Join(",", item.FeatureIds)}", true, true);
+            await ExecuteNativeOperationAsync(() => _vive.ResetFeatures(item.FeatureIds), true, true);
     }
 
     // === QUICK ACTIONS ===
 
+    private List<uint>? ParseQuickInputIds()
+    {
+        var (ids, unknown) = _vive.ResolveFeatureTargets(TxtFeatureInput.Text);
+        if (unknown.Count > 0)
+        {
+            AppendLog(LocalizationService.T(
+                $"[UYARI] Sözlükte bulunamayan adlar: {string.Join(", ", unknown)}",
+                $"[WARN] Unknown feature names: {string.Join(", ", unknown)}"));
+        }
+
+        if (ids.Count == 0)
+        {
+            MessageBox.Show(
+                LocalizationService.T("Lütfen geçerli bir Özellik ID'si veya sözlükte kayıtlı bir ad girin.", "Please enter a valid Feature ID or known feature name."),
+                "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+
+        return ids;
+    }
+
     private async void BtnQuickEnable_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtFeatureInput.Text);
-        if (string.IsNullOrEmpty(targets))
-        {
-            MessageBox.Show(LocalizationService.T("Lütfen en az bir Özellik ID'si veya adı girin.", "Please enter at least one Feature ID or name."),
-                "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        await ExecuteViVeCommandAsync($"/enable {targets}{BuildEnableDisableExtraArgs()}", true, true);
+        var ids = ParseQuickInputIds();
+        if (ids == null) return;
+        var opt = ReadAdvancedOptions();
+        await ExecuteNativeOperationAsync(() => _vive.SetFeatureStates(ids, RTL_FEATURE_ENABLED_STATE.Enabled, opt.Store, opt.Priority, opt.Variant, opt.PayloadKind, opt.Payload, opt.IsExp), true, true);
     }
 
     private async void BtnQuickDisable_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtFeatureInput.Text);
-        if (string.IsNullOrEmpty(targets))
-        {
-            MessageBox.Show(LocalizationService.T("Lütfen en az bir Özellik ID'si veya adı girin.", "Please enter at least one Feature ID or name."),
-                "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        await ExecuteViVeCommandAsync($"/disable {targets}{BuildEnableDisableExtraArgs()}", true, true);
+        var ids = ParseQuickInputIds();
+        if (ids == null) return;
+        var opt = ReadAdvancedOptions();
+        await ExecuteNativeOperationAsync(() => _vive.SetFeatureStates(ids, RTL_FEATURE_ENABLED_STATE.Disabled, opt.Store, opt.Priority, opt.Variant, opt.PayloadKind, opt.Payload, opt.IsExp), true, true);
     }
 
     private async void BtnQuickReset_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtFeatureInput.Text);
-        if (string.IsNullOrEmpty(targets))
-        {
-            MessageBox.Show(LocalizationService.T("Lütfen en az bir Özellik ID'si veya adı girin.", "Please enter at least one Feature ID or name."),
-                "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        await ExecuteViVeCommandAsync($"/reset {targets}{BuildResetExtraArgs()}", true, true);
+        var ids = ParseQuickInputIds();
+        if (ids == null) return;
+        var store = GetSelectedTag(CmbActionStore, "both");
+        await ExecuteNativeOperationAsync(() => _vive.ResetFeatures(ids, store), true, true);
     }
 
     private async void BtnQuickQuery_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtFeatureInput.Text);
-        if (string.IsNullOrEmpty(targets))
-        {
-            MessageBox.Show(LocalizationService.T("Sorgulamak için bir Özellik ID'si veya adı girin.", "Please enter a Feature ID or name to query."),
-                "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        var store = GetSelectedTag(CmbQueryStore, "runtime");
-        await ExecuteViVeCommandAsync($"/query /store:{store} {targets}", false);
+        var ids = ParseQuickInputIds();
+        if (ids == null) return;
+        var store = GetSelectedQueryStore();
+        await ExecuteNativeOperationAsync(() => _vive.QueryFeaturesText(ids, store), false);
     }
 
     // === GRID & FILTERS ===
@@ -765,20 +746,9 @@ public partial class MainWindow : Window
         else ApplyFilters();
     }
 
-    private async void QueryStore_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isInitialized) await LoadAllDataAsync();
-    }
-
-    private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_isInitialized) ApplyFilters();
-    }
-
-    private void ChkHideMaintenance_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_isInitialized) ApplyFilters();
-    }
+    private async void QueryStore_Changed(object sender, SelectionChangedEventArgs e) { if (_isInitialized) await LoadAllDataAsync(); }
+    private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e) { if (_isInitialized) ApplyFilters(); }
+    private void ChkHideMaintenance_Changed(object sender, RoutedEventArgs e) { if (_isInitialized) ApplyFilters(); }
 
     private void GridFeatures_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -798,26 +768,26 @@ public partial class MainWindow : Window
 
     private async void BtnSelectedEnable_Click(object sender, RoutedEventArgs e)
     {
-        var selected = GetSelectedFeatures();
-        if (selected.Count == 0) return;
-        var ids = string.Join(",", selected.Select(f => f.FeatureId).Distinct());
-        await ExecuteViVeCommandAsync($"/enable /id:{ids}{BuildEnableDisableExtraArgs()}", true, true);
+        var ids = GetSelectedFeatures().Select(f => f.FeatureId).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var opt = ReadAdvancedOptions();
+        await ExecuteNativeOperationAsync(() => _vive.SetFeatureStates(ids, RTL_FEATURE_ENABLED_STATE.Enabled, opt.Store, opt.Priority, opt.Variant, opt.PayloadKind, opt.Payload, opt.IsExp), true, true);
     }
 
     private async void BtnSelectedDisable_Click(object sender, RoutedEventArgs e)
     {
-        var selected = GetSelectedFeatures();
-        if (selected.Count == 0) return;
-        var ids = string.Join(",", selected.Select(f => f.FeatureId).Distinct());
-        await ExecuteViVeCommandAsync($"/disable /id:{ids}{BuildEnableDisableExtraArgs()}", true, true);
+        var ids = GetSelectedFeatures().Select(f => f.FeatureId).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var opt = ReadAdvancedOptions();
+        await ExecuteNativeOperationAsync(() => _vive.SetFeatureStates(ids, RTL_FEATURE_ENABLED_STATE.Disabled, opt.Store, opt.Priority, opt.Variant, opt.PayloadKind, opt.Payload, opt.IsExp), true, true);
     }
 
     private async void BtnSelectedReset_Click(object sender, RoutedEventArgs e)
     {
-        var selected = GetSelectedFeatures();
-        if (selected.Count == 0) return;
-        var ids = string.Join(",", selected.Select(f => f.FeatureId).Distinct());
-        await ExecuteViVeCommandAsync($"/reset /id:{ids}{BuildResetExtraArgs()}", true, true);
+        var ids = GetSelectedFeatures().Select(f => f.FeatureId).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var store = GetSelectedTag(CmbActionStore, "both");
+        await ExecuteNativeOperationAsync(() => _vive.ResetFeatures(ids, store), true, true);
     }
 
     private void MenuCopyId_Click(object sender, RoutedEventArgs e)
@@ -845,15 +815,14 @@ public partial class MainWindow : Window
         var dlg = new SaveFileDialog
         {
             Title = LocalizationService.T("Yapılandırmayı Yedekle", "Export Configuration Backup"),
-            Filter = "ViVeTool Backup (*.bin)|*.bin|All Files (*.*)|*.*",
-            FileName = $"winfeaturelab-backup-{DateTime.Now:yyyyMMdd-HHmm}.bin"
+            Filter = "WinFeatureLab Backup (*.json)|*.json|All Files (*.*)|*.*",
+            FileName = $"winfeaturelab-backup-{DateTime.Now:yyyyMMdd-HHmm}.json"
         };
 
         if (dlg.ShowDialog() == true)
         {
             var store = GetSelectedTag(CmbExportStore, "both");
-            var storeArg = store == "both" ? "" : $" /store:{store}";
-            await ExecuteViVeCommandAsync($"/export /filename:\"{dlg.FileName}\"{storeArg}", false);
+            await ExecuteNativeOperationAsync(() => _vive.ExportBackup(dlg.FileName, store), false);
         }
     }
 
@@ -862,19 +831,30 @@ public partial class MainWindow : Window
         var dlg = new OpenFileDialog
         {
             Title = LocalizationService.T("Yedek Dosyası Seç", "Select Backup File"),
-            Filter = "ViVeTool Backup (*.bin)|*.bin|All Files (*.*)|*.*"
+            Filter = "WinFeatureLab Backup (*.json)|*.json|All Files (*.*)|*.*"
         };
 
         if (dlg.ShowDialog() == true)
         {
             var store = GetSelectedTag(CmbImportStore, "both");
-            var storeArg = store == "both" ? "" : $" /store:{store}";
-            var replaceArg = ChkImportReplace.IsChecked == true ? " /replace" : "";
-            await ExecuteViVeCommandAsync($"/import /filename:\"{dlg.FileName}\"{storeArg}{replaceArg}", true, true);
+            bool replace = ChkImportReplace.IsChecked == true;
+            await ExecuteNativeOperationAsync(() => _vive.ImportBackup(dlg.FileName, store, replace), true, true);
         }
     }
 
-    private async void BtnLkgStatus_Click(object sender, RoutedEventArgs e) => await ExecuteViVeCommandAsync("/lkgstatus", false);
+    private async void BtnLkgStatus_Click(object sender, RoutedEventArgs e)
+    {
+        await ExecuteNativeOperationAsync(() =>
+        {
+            var lkg = _vive.GetLkgStatus();
+            return new CommandResult
+            {
+                CommandLine = "GetLkgStatus()",
+                ExitCode = 0,
+                StandardOutput = $"LKG: {lkg.Label}\n{lkg.Description}"
+            };
+        }, false);
+    }
 
     private async void BtnFixLkg_Click(object sender, RoutedEventArgs e)
     {
@@ -882,7 +862,7 @@ public partial class MainWindow : Window
             LocalizationService.T("LKG geri alma verisi onarılsın mı?", "Repair corrupted LKG rollback data?"),
             "WinFeatureLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
-            await ExecuteViVeCommandAsync("/fixlkg", true);
+            await ExecuteNativeOperationAsync(() => _vive.FixLkgStore(), true);
         }
     }
 
@@ -892,13 +872,9 @@ public partial class MainWindow : Window
             LocalizationService.T("Servis önceliğindeki geçersiz kılmalar Kullanıcı önceliğine taşınsın mı?", "Move Service priority overrides to User priority?"),
             "WinFeatureLab", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
-            await ExecuteViVeCommandAsync("/fixpriority", true, true);
+            await ExecuteNativeOperationAsync(() => _vive.FixServicePriorityOverrides(), true, true);
         }
     }
-
-    private async void BtnAppUpdate_Click(object sender, RoutedEventArgs e) => await ExecuteViVeCommandAsync("/appupdate", false);
-
-    private async void BtnDictUpdate_Click(object sender, RoutedEventArgs e) => await ExecuteViVeCommandAsync("/dictupdate", true);
 
     private async void BtnFullReset_Click(object sender, RoutedEventArgs e)
     {
@@ -909,89 +885,51 @@ public partial class MainWindow : Window
             return;
 
         var store = GetSelectedTag(CmbFullResetStore, "both");
-        var priority = GetSelectedTag(CmbFullResetPriority, "");
-        var sb = new StringBuilder("/fullreset");
-        if (store != "both") sb.Append($" /store:{store}");
-        if (!string.IsNullOrEmpty(priority)) sb.Append($" /priority:{priority}");
+        var prioTag = GetSelectedTag(CmbFullResetPriority, "");
+        RTL_FEATURE_CONFIGURATION_PRIORITY? prio = string.IsNullOrEmpty(prioTag) ? null : ParsePriority(prioTag);
 
-        await ExecuteViVeCommandAsync(sb.ToString(), true, true);
+        await ExecuteNativeOperationAsync(() => _vive.FullReset(store, prio), true, true);
     }
 
     // === SUBSCRIPTIONS ===
 
     private async void BtnAddSub_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtSubFeature.Text);
-        if (string.IsNullOrEmpty(targets) || string.IsNullOrWhiteSpace(TxtSubKind.Text) || string.IsNullOrWhiteSpace(TxtSubTarget.Text))
+        var (ids, _) = _vive.ResolveFeatureTargets(TxtSubFeature.Text);
+        if (ids.Count == 0 || !ushort.TryParse(TxtSubKind.Text.Trim(), out ushort kind) || string.IsNullOrWhiteSpace(TxtSubTarget.Text))
         {
-            MessageBox.Show(LocalizationService.T("Gerekli alanları doldurun.", "Please fill in the required fields."),
+            MessageBox.Show(LocalizationService.T("Gerekli alanları geçerli değerlerle doldurun.", "Please fill in the required fields with valid values."),
                 "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        var optArg = !string.IsNullOrWhiteSpace(TxtSubOptions.Text) && TxtSubOptions.Text.Trim() != "0"
-            ? $" /reportingoptions:{TxtSubOptions.Text.Trim()}"
-            : "";
-        await ExecuteViVeCommandAsync($"/addsub {targets} /reportingkind:{TxtSubKind.Text.Trim()} /reportingtarget:{TxtSubTarget.Text.Trim()}{optArg}", true);
+        ushort.TryParse(TxtSubOptions.Text.Trim(), out ushort options);
+        var target = TxtSubTarget.Text.Trim();
+        await ExecuteNativeOperationAsync(() => _vive.AddSubscription(ids, kind, options, target), true);
     }
 
     private async void BtnDelSub_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtSubFeature.Text);
-        if (string.IsNullOrEmpty(targets) || string.IsNullOrWhiteSpace(TxtSubKind.Text) || string.IsNullOrWhiteSpace(TxtSubTarget.Text))
+        var (ids, _) = _vive.ResolveFeatureTargets(TxtSubFeature.Text);
+        if (ids.Count == 0 || !ushort.TryParse(TxtSubKind.Text.Trim(), out ushort kind) || string.IsNullOrWhiteSpace(TxtSubTarget.Text))
         {
-            MessageBox.Show(LocalizationService.T("Gerekli alanları doldurun.", "Please fill in the required fields."),
+            MessageBox.Show(LocalizationService.T("Gerekli alanları geçerli değerlerle doldurun.", "Please fill in the required fields with valid values."),
                 "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        await ExecuteViVeCommandAsync($"/delsub {targets} /reportingkind:{TxtSubKind.Text.Trim()} /reportingtarget:{TxtSubTarget.Text.Trim()}", true);
+        var target = TxtSubTarget.Text.Trim();
+        await ExecuteNativeOperationAsync(() => _vive.RemoveSubscription(ids, kind, target), true);
     }
 
     private async void BtnNotifyUsage_Click(object sender, RoutedEventArgs e)
     {
-        var targets = ViVeService.BuildIdOrNameArguments(TxtSubFeature.Text);
-        if (string.IsNullOrEmpty(targets) || string.IsNullOrWhiteSpace(TxtSubKind.Text) || string.IsNullOrWhiteSpace(TxtSubOptions.Text))
+        var (ids, _) = _vive.ResolveFeatureTargets(TxtSubFeature.Text);
+        if (ids.Count == 0 || !ushort.TryParse(TxtSubKind.Text.Trim(), out ushort kind) || !ushort.TryParse(TxtSubOptions.Text.Trim(), out ushort options))
         {
-            MessageBox.Show(LocalizationService.T("Gerekli alanları doldurun.", "Please fill in the required fields."),
+            MessageBox.Show(LocalizationService.T("Gerekli alanları geçerli değerlerle doldurun.", "Please fill in the required fields with valid values."),
                 "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        await ExecuteViVeCommandAsync($"/notifyusage {targets} /reportingkind:{TxtSubKind.Text.Trim()} /reportingoptions:{TxtSubOptions.Text.Trim()}", false);
-    }
-
-    // === SETTINGS ===
-
-    private void BtnBrowseDir_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFolderDialog
-        {
-            Title = LocalizationService.T("ViVeTool Klasörünü Seçin", "Select ViVeTool Folder"),
-            InitialDirectory = Directory.Exists(TxtViVeDir.Text) ? TxtViVeDir.Text : AppSettings.DefaultViVeToolDir
-        };
-
-        if (dlg.ShowDialog() == true)
-            TxtViVeDir.Text = dlg.FolderName;
-    }
-
-    private async void BtnSaveDir_Click(object sender, RoutedEventArgs e)
-    {
-        var dir = TxtViVeDir.Text.Trim();
-        if (!Directory.Exists(dir))
-        {
-            MessageBox.Show(LocalizationService.T("Klasör bulunamadı.", "Folder not found."),
-                "WinFeatureLab", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
-        _settings.ViVeToolDirectory = dir;
-        _settings.Save();
-        _vive.ViVeToolDirectory = dir;
-        UpdateDirectoryStatus();
-        await LoadAllDataAsync();
-    }
-
-    private void BtnOpenDir_Click(object sender, RoutedEventArgs e)
-    {
-        if (Directory.Exists(_vive.ViVeToolDirectory))
-            OpenUrl(_vive.ViVeToolDirectory);
+        await ExecuteNativeOperationAsync(() => _vive.NotifyUsage(ids, kind, options), false);
     }
 
     // === LOG ===
